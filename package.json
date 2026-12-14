@@ -1,0 +1,15 @@
+{
+  "name": "bankrupt",
+  "version": "0.1.0",
+  "description": "Finds the paid AI calls one user of your app can trigger without limit, and prices the worst case. A leak finder, not a safety check. Early preview.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "bankrupt": "skills/bankrupt/scripts/bankrupt.mjs" },
+  "files": ["skills/bankrupt", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "author": "Uday Kumar Nidadala",
+  "homepage": "https://github.com/Udaykumar2374/bankrupt#readme",
+  "bugs": { "url": "https://github.com/Udaykumar2374/bankrupt/issues" },
+  "repository": { "type": "git", "url": "git+https://github.com/Udaykumar2374/bankrupt.git" },
+  "keywords": ["ai", "llm", "cost", "rate-limit", "static-analysis", "nextjs", "openai", "anthropic", "gemini", "agent-skills"]
+}

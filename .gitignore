@@ -1,0 +1,6 @@
+node_modules/
+*.tsbuildinfo
+next-env.d.ts
+.next/
+dist/
+bankrupt-report.json

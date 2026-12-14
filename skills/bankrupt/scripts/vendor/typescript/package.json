@@ -1,0 +1,7 @@
+{
+  "name": "typescript",
+  "version": "6.0.3",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "note": "lib/typescript.js from typescript@6.0.3, renamed .cjs; the lib.*.d.ts files it loads by default."
+}

@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DISABLE_TELEMETRY: "1" # the skills installer's own telemetry
+  # Pinned so that reports made on different days can still be compared byte for byte.
+  PRICE_DATE: "2026-12-13"
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22, 24, 26] # package.json engines: >=20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      # c. Install the skill with the real install command into a fresh copy of a corpus app.
+      # The installer needs Node 22.20 or later, whatever Node the scanner then runs on.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install the skill with npx skills add
+        env:
+          GH_TOKEN: ${{ github.token }} # lets the installer clone this repository while it is private
+          FROM_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          FROM_BRANCH: ${{ github.head_ref || github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          cp -R corpus/leaky/quill "$RUNNER_TEMP/quill"
+          cd "$RUNNER_TEMP/quill"
+          # The README command on the default branch; the branch's own tree URL on any other branch.
+          if [ "$FROM_BRANCH" = "$DEFAULT_BRANCH" ] && [ "$FROM_REPO" = "$GITHUB_REPOSITORY" ]; then src="$FROM_REPO"; else src="https://github.com/$FROM_REPO/tree/$FROM_BRANCH"; fi
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          set +e
+          npx -y skills add "$src" --skill bankrupt -a claude-code -y < /dev/null
+          status=$?
+          set -e
+          git config --global --unset-all url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf
+          [ $status -eq 0 ]
+          test -f .claude/skills/bankrupt/SKILL.md
+          test -f .claude/skills/bankrupt/scripts/bankrupt.mjs
+      - name: The installed skill is this commit's skill folder
+        run: diff -r skills/bankrupt "$RUNNER_TEMP/quill/.claude/skills/bankrupt"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            scanner/package-lock.json
+            corpus/*/*/package-lock.json
+      - run: node --version && npm --version
+
+      - name: Install packages (scanner, corpus apps without their scripts)
+        run: |
+          for d in corpus/leaky/* corpus/guarded/*; do (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund); done
+          cd scanner && npm ci --no-audit --no-fund
+
+      # a. The full test suite.
+      - name: Test suite
+        working-directory: scanner
+        run: npm test
+
+      # b. The bundled scanner, from the skill folder, on every corpus app.
+      - name: Reports from the bundled scanner
+        run: |
+          mkdir -p reports
+          for d in corpus/leaky/* corpus/guarded/*; do
+            name="$(basename "$(dirname "$d")")-$(basename "$d")"
+            for mode in text explain json; do
+              case $mode in text) flag=;; explain) flag=--explain;; json) flag=--json;; esac
+              node skills/bankrupt/scripts/bankrupt.mjs "$d" $flag --date "$PRICE_DATE" --out "reports/$name.$mode"
+            done
+            head -3 "reports/$name.text"
+          done
+
+      # c. The scanner from the installed location, on the copy it was installed into.
+      - name: Report from the installed skill
+        working-directory: ${{ runner.temp }}/quill
+        run: |
+          node .claude/skills/bankrupt/scripts/bankrupt.mjs . --date "$PRICE_DATE" --out "$GITHUB_WORKSPACE/reports/installed-quill.text"
+          node "$GITHUB_WORKSPACE/skills/bankrupt/scripts/bankrupt.mjs" . --date "$PRICE_DATE" --out "$RUNNER_TEMP/bundled-quill.text"
+          cmp "$GITHUB_WORKSPACE/reports/installed-quill.text" "$RUNNER_TEMP/bundled-quill.text"
+          grep -q "^Verdict: HIGH RISK" "$GITHUB_WORKSPACE/reports/installed-quill.text"
+          cat "$GITHUB_WORKSPACE/reports/installed-quill.text"
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: reports-${{ matrix.os }}-node${{ matrix.node }}
+          path: reports/
+          if-no-files-found: error
+
+  same-reports:
+    name: Reports identical on every system
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: reports-*
+          path: all
+      - name: Compare byte for byte
+        run: |
+          base=all/reports-ubuntu-latest-node22
+          sets=$(ls -d all/reports-*)
+          echo "$sets"
+          (cd "$base" && sha256sum *)
+          bad=0
+          for d in $sets; do
+            if diff -r "$base" "$d" > /dev/null; then echo "identical: $d ($(ls "$d" | wc -l) files)"; else echo "DIFFERENT: $d"; diff -r "$base" "$d" | head -40; bad=1; fi
+          done
+          [ "$(echo "$sets" | wc -l)" -eq 12 ] || { echo "expected 12 report sets (3 systems x 4 Node versions)"; bad=1; }
+          exit $bad
