@@ -1,0 +1,20 @@
+{
+  "service": "anthropic",
+  "name": "Anthropic",
+  "kind": "ai",
+  "provider": "anthropic",
+  "package": "@anthropic-ai/sdk",
+  "sources": ["https://platform.claude.com/docs/en/api/messages/create"],
+  "sdk_defaults": { "max_retries": 2, "retries_setting": ["maxRetries"], "timeout_ms": 600000, "source": "@anthropic-ai/sdk 1.20.0 source (client: maxRetries ?? 2, DEFAULT_TIMEOUT 600000) and ClientOptions docs in github.com/anthropics/anthropic-sdk-typescript src/client.ts, read 2026-12-12; retries 408, 409, 429, 5xx, connection errors and timeouts" },
+  "base_url": ["baseURL"],
+  "api_key": ["apiKey", "authToken"],
+  "api_key_env": ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
+  "hosts": ["api.anthropic.com"],
+  "clients": {
+    "client": ["@anthropic-ai/sdk#default|Anthropic new"]
+  },
+  "calls": [
+    { "id": "messages.create", "callee": ["$client .messages.create", "$client .beta.messages.create"], "model": "model", "output_cap": ["max_tokens"], "cap_required": true },
+    { "id": "messages.stream", "callee": ["$client .messages.stream", "$client .beta.messages.stream"], "model": "model", "output_cap": ["max_tokens"], "cap_required": true }
+  ]
+}

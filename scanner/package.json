@@ -1,0 +1,18 @@
+{
+  "name": "bankrupt-scanner",
+  "private": true,
+  "version": "0.1.1",
+  "description": "Deterministic scanner: finds paid calls, the doors that reach them and the guards on the way.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "bankrupt": "bin/bankrupt.mjs" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "scan": "node bin/bankrupt.mjs",
+    "build:skill": "node build-skill.mjs"
+  },
+  "dependencies": {
+    "typescript": "6.0.3"
+  }
+}

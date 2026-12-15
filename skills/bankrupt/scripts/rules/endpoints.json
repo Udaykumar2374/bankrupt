@@ -1,0 +1,7 @@
+{
+  "local_hosts": ["localhost", "127.0.0.1", "0.0.0.0", "::1", "host.docker.internal"],
+  "env_reads": ["global#process .env"],
+  "note": "A client whose base URL points at one of local_hosts talks to a server on the same machine, which is not billed. A base URL read from env_reads is set at run time; .bankrupt.json can declare it under endpoints.",
+  "user_key_about": "Who pays for a call is decided by the API key its client is built with (services' api_key settings). A key from the request with no fallback is the caller's own: the call is not the owner's cost. A key read from a value whose names match user_key_words (a user's record or settings) is left to review, with the decision user_pays.",
+  "user_key_words": "user|profile|account|setting|preference|tenant|workspace|organi[sz]ation|\\borg|team|member|customer|byok|own.?key"
+}

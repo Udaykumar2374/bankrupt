@@ -1,0 +1,23 @@
+{
+  "service": "google-genai",
+  "name": "Google Gen AI",
+  "kind": "ai",
+  "provider": "google",
+  "package": "@google/genai",
+  "sources": ["https://www.npmjs.com/package/@google/genai"],
+  "sdk_defaults": { "max_retries": null, "source": "Not stated in the README (docs/phase0-findings.md section 6)." },
+  "base_url": ["httpOptions.baseUrl"],
+  "api_key": ["apiKey"],
+  "api_key_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+  "hosts": ["generativelanguage.googleapis.com"],
+  "clients": {
+    "client": ["@google/genai#GoogleGenAI new"]
+  },
+  "calls": [
+    { "id": "interactions.create", "callee": ["$client .interactions.create"], "model": "model", "output_cap": ["generation_config.max_output_tokens"] },
+    { "id": "models.generateContent", "callee": ["$client .models.generateContent"], "model": "model", "output_cap": ["config.maxOutputTokens"] },
+    { "id": "models.generateContentStream", "callee": ["$client .models.generateContentStream"], "model": "model", "output_cap": ["config.maxOutputTokens"] },
+    { "id": "models.embedContent", "callee": ["$client .models.embedContent"], "model": "model", "output_cap": null },
+    { "id": "models.generateImages", "callee": ["$client .models.generateImages"], "model": "model", "output_cap": null }
+  ]
+}

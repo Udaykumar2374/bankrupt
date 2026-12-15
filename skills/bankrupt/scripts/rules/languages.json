@@ -1,0 +1,16 @@
+{
+  "supported": [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"],
+  "declaration_suffixes": [".d.ts", ".d.mts", ".d.cts"],
+  "unsupported_code": {
+    ".py": "Python", ".rb": "Ruby", ".go": "Go", ".java": "Java", ".kt": "Kotlin", ".php": "PHP", ".rs": "Rust",
+    ".cs": "C#", ".swift": "Swift", ".scala": "Scala", ".ex": "Elixir", ".exs": "Elixir", ".dart": "Dart",
+    ".vue": "Vue component", ".svelte": "Svelte component", ".astro": "Astro component"
+  },
+  "unsupported_list_limit": 50,
+  "ignore_files": [
+    "**/*.test.*", "**/*.spec.*", "**/*.stories.*", "**/*-test-script.*",
+    "**/__tests__/**", "**/__mocks__/**", "**/__fixtures__/**",
+    "test/**", "tests/**", "e2e/**", "evals/**", "scripts/**"
+  ],
+  "ignore_dirs": ["node_modules", ".git", ".next", ".nuxt", ".svelte-kit", ".output", ".vercel", ".turbo", "dist", "build", "out", "coverage"]
+}

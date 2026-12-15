@@ -1,0 +1,14 @@
+{
+  "about": "Code on a path that could be a guard the rules do not know makes a finding needs-review (scanner/src/guards.mjs, gates). Calls listed here are never treated that way: request parsing and validation decide whether input is well formed, not who may spend money; error reporters (@sentry/) and request-info readers (@vercel/functions ipAddress, geolocation) read the request but never refuse it. A call into any other package that is handed the incoming request, its headers or its body before the paid call is a review line (guards.mjs, handOff). An early exit is guard-like only when it refuses the caller: a refuse_status response, a refuse_exits call, or an error, message, component or redirect matching refuse_words. When a status is set, the status alone decides, so a 404 or 400 is never a guard.",
+  "callbacks_about": "A callback handed to a method of an external package object (bot.onNewMention(cb)) runs when that package calls it, not when it is handed over, so a paid call reached only that way is needs-review (scanner/src/guards.mjs, handedToPackage). The paid-call SDKs in rules/services run their callbacks during the call, and so do the packages listed here.",
+  "callbacks_run_now": ["@ai-sdk/"],
+  "not_guard_modules": ["next/headers", "next/server", "next/navigation", "zod", "yup", "valibot", "ai", "@ai-sdk/", "@sentry/", "@vercel/functions"],
+  "refuse_status": [401, 402, 403, 429],
+  "refuse_exits": ["next/navigation#unauthorized|forbidden"],
+  "refuse_words": "unauth|not.?authori[sz]ed|\\bno.?user|user.?not.?found|forbidden|not.?allowed|permission|denied|sign.?in|log.?in|session|credential|api.?key|token|rate.?limit|too.?many|quota|credit|limit.?(exceeded|reached)|usage.?limit|upgrade|subscri|paywall|payment.?required|captcha",
+  "transparent_wrappers_about": "Calls that return the function they are given, unchanged in what it does (React cache(fn) memoizes it for one request). A function defined as const f = cache(g) is followed into g, for paths and for guards.",
+  "transparent_wrappers": ["react#cache"],
+  "request_types": ["Request", "NextRequest", "Headers", "ReadonlyHeaders", "FormData", "URLSearchParams", "ReadonlyURLSearchParams", "Body"],
+  "operator_about": "A route that refuses every caller who does not send a server-side secret (a cron or webhook secret) is called only by the operator or a service the operator set up: no user reaches it, so it gets no BK001 or BK002 (scanner/src/guards.mjs, operatorCheckIn). The check is an if whose test compares a value with an environment variable whose name matches operator_secret_env, and that refuses the request or wraps the paid call. A function that does the check can be declared in .bankrupt.json guards with type operator.",
+  "operator_secret_env": "SECRET"
+}
