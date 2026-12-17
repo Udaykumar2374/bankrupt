@@ -1,0 +1,49 @@
+{
+  "kind": "rate-limit",
+  "about_limit": "limit says where the number of requests and the window are written, for the worst-case cost (M4). Only constant values are read; when a value is missing or computed at run time the worst case is not priced. Library defaults are not assumed.",
+  "guards": [
+    {
+      "library": "@upstash/ratelimit",
+      "callee": ["@upstash/ratelimit#Ratelimit new .limit"],
+      "check": "result",
+      "await": true,
+      "key": { "arg": 0 },
+      "limit": { "constructor_option": "limiter", "count_arg": 0, "window_arg": 1 },
+      "source": "https://github.com/upstash/ratelimit-js"
+    },
+    {
+      "library": "rate-limiter-flexible",
+      "callee": [
+        "rate-limiter-flexible#RateLimiterMemory|RateLimiterRedis|RateLimiterPostgres|RateLimiterMongo|RateLimiterMySQL|RateLimiterPrisma|RateLimiterDrizzle|RateLimiterDynamo|RateLimiterValkey|RateLimiterCluster|RateLimiterUnion new .consume"
+      ],
+      "check": "throws",
+      "await": true,
+      "key": { "arg": 0 },
+      "limit": { "constructor_options": true, "count": ["points"], "window_seconds": ["duration"] },
+      "source": "https://www.npmjs.com/package/rate-limiter-flexible"
+    },
+    {
+      "library": "express-rate-limit",
+      "middleware": ["express-rate-limit#rateLimit|default call"],
+      "key": { "option": "keyGenerator", "default": "ip" },
+      "limit": { "options": true, "count": ["limit", "max"], "window_ms": ["windowMs"] },
+      "source": "https://www.npmjs.com/package/express-rate-limit"
+    },
+    {
+      "library": "@arcjet/next",
+      "callee": ["@arcjet/next#default call .protect", "@arcjet/next#default call .withRule call .protect"],
+      "check": "result",
+      "await": true,
+      "key": { "constructor_option": "characteristics", "default": "ip" },
+      "requires_rule": ["@arcjet/next#tokenBucket|slidingWindow|fixedWindow"],
+      "source": "https://www.npmjs.com/package/@arcjet/next"
+    }
+  ],
+  "keys": {
+    "user_props": ["user", "userId", "user_id", "uid", "sub", "auth", "account", "accountId"],
+    "ip_props": ["ip", "ips", "remoteAddress", "x-forwarded-for", "x-real-ip", "cf-connecting-ip", "true-client-ip", "ip.src"],
+    "ip_calls": ["express-rate-limit#ipKeyGenerator", "@vercel/functions#ipAddress", "@arcjet/next#default call .ip"],
+    "client_props": ["body", "query", "params", "cookies", "searchParams", "json", "formData"]
+  },
+  "custom_hints": ["ratelimit", "rate_limit", "quota", "throttle", "credit", "usage", "limiter", "allowance"]
+}

@@ -1,0 +1,27 @@
+{
+  "service": "openai",
+  "name": "OpenAI",
+  "kind": "ai",
+  "provider": "openai",
+  "package": "openai",
+  "sources": ["https://www.npmjs.com/package/openai"],
+  "sdk_defaults": { "max_retries": 2, "retries_setting": ["maxRetries"], "timeout_ms": 600000, "source": "openai README, read 2026-12-11 (docs/phase0-findings.md section 2, Q3)" },
+  "base_url": ["baseURL"],
+  "api_key": ["apiKey"],
+  "api_key_env": ["OPENAI_API_KEY"],
+  "hosts": ["api.openai.com"],
+  "clients": {
+    "client": ["openai#default|OpenAI|AzureOpenAI new"]
+  },
+  "calls": [
+    { "id": "responses.create", "callee": ["$client .responses.create"], "model": "model", "output_cap": ["max_output_tokens"] },
+    { "id": "responses.stream", "callee": ["$client .responses.stream"], "model": "model", "output_cap": ["max_output_tokens"] },
+    { "id": "responses.parse", "callee": ["$client .responses.parse"], "model": "model", "output_cap": ["max_output_tokens"] },
+    { "id": "chat.completions.create", "callee": ["$client .chat.completions.create"], "model": "model", "output_cap": ["max_completion_tokens", "max_tokens"] },
+    { "id": "chat.completions.stream", "callee": ["$client .chat.completions.stream"], "model": "model", "output_cap": ["max_completion_tokens", "max_tokens"] },
+    { "id": "chat.completions.parse", "callee": ["$client .chat.completions.parse"], "model": "model", "output_cap": ["max_completion_tokens", "max_tokens"] },
+    { "id": "embeddings.create", "callee": ["$client .embeddings.create"], "model": "model", "output_cap": null },
+    { "id": "images.generate", "callee": ["$client .images.generate"], "model": "model", "output_cap": null },
+    { "id": "images.edit", "callee": ["$client .images.edit"], "model": "model", "output_cap": null }
+  ]
+}

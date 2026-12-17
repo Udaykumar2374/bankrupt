@@ -1,0 +1,25 @@
+{
+  "service": "google-generative-ai",
+  "name": "Google Generative AI (legacy SDK)",
+  "kind": "ai",
+  "provider": "google",
+  "package": "@google/generative-ai",
+  "sources": [
+    "https://www.npmjs.com/package/@google/generative-ai",
+    "https://github.com/google-gemini/deprecated-generative-ai-js"
+  ],
+  "sdk_defaults": { "max_retries": null, "source": "Not stated; the package is deprecated in favour of @google/genai." },
+  "api_key_arg": 0,
+  "note": "Model and output cap are set on getGenerativeModel({ model, generationConfig }) and can be overridden by startChat({ generationConfig }); settings_from chain reads those calls, nearest first.",
+  "clients": {
+    "model": ["@google/generative-ai#GoogleGenerativeAI new .getGenerativeModel call"],
+    "chat": ["@google/generative-ai#GoogleGenerativeAI new .getGenerativeModel call .startChat call"]
+  },
+  "calls": [
+    { "id": "generateContent", "callee": ["$model .generateContent"], "settings_from": ["chain"], "chain_settings": ["getGenerativeModel"], "model": "model", "output_cap": ["generationConfig.maxOutputTokens"] },
+    { "id": "generateContentStream", "callee": ["$model .generateContentStream"], "settings_from": ["chain"], "chain_settings": ["getGenerativeModel"], "model": "model", "output_cap": ["generationConfig.maxOutputTokens"] },
+    { "id": "ChatSession.sendMessage", "callee": ["$chat .sendMessage"], "settings_from": ["chain"], "chain_settings": ["startChat", "getGenerativeModel"], "model": "model", "output_cap": ["generationConfig.maxOutputTokens"] },
+    { "id": "ChatSession.sendMessageStream", "callee": ["$chat .sendMessageStream"], "settings_from": ["chain"], "chain_settings": ["startChat", "getGenerativeModel"], "model": "model", "output_cap": ["generationConfig.maxOutputTokens"] },
+    { "id": "embedContent", "callee": ["$model .embedContent|batchEmbedContents"], "settings_from": ["chain"], "chain_settings": ["getGenerativeModel"], "model": "model", "output_cap": null }
+  ]
+}

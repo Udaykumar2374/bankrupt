@@ -1,0 +1,83 @@
+{
+  "BK001": {
+    "title": "Paid call reachable without sign-in",
+    "severity": "Critical",
+    "fix": "Check the session inside the handler, before the paid call, and return 401 when there is none."
+  },
+  "BK002": {
+    "title": "No per-user rate limit or quota on a paid path",
+    "severity": "Critical",
+    "severity_ip_only": "High",
+    "fix": "Add a rate limit or quota keyed by the signed-in user's id, checked before the paid call."
+  },
+  "BK003": {
+    "title": "Paid call inside a loop with no upper bound",
+    "severity": "Critical",
+    "fix": "Add a maximum number of turns to the loop (for example turns < 10), then stop or throw."
+  },
+  "BK004": {
+    "title": "Retries with no maximum",
+    "severity": "High",
+    "fix": "Retry at most a few times (for example attempt < 3) with backoff, then give up and return an error.",
+    "note": "An app-level loop or self-call that repeats the same request after an error or after rejecting the answer. SDK default retries are bounded and are not findings. A retry after a billed answer the app rejects multiplies the cost of one request."
+  },
+  "BK005": {
+    "title": "No real cap on output length",
+    "severity": "High",
+    "fix": "Set an output cap sized to what the feature needs, well below the model's maximum."
+  },
+  "BK009": {
+    "title": "Provider key exposed to the browser",
+    "severity": "Critical",
+    "fix": "Move the call to a route or server action that checks sign-in and limits each user; keep the key in a server-only variable (no NEXT_PUBLIC_ prefix) and rotate the exposed key.",
+    "public_env": {
+      "prefixes": [
+        "NEXT_PUBLIC_"
+      ],
+      "providers": [
+        "OPENAI",
+        "ANTHROPIC",
+        "CLAUDE",
+        "GEMINI",
+        "GOOGLE_AI",
+        "GOOGLE_GENERATIVE_AI",
+        "GOOGLE_API",
+        "GENAI",
+        "MISTRAL",
+        "GROQ",
+        "TOGETHER",
+        "REPLICATE",
+        "COHERE",
+        "DEEPSEEK",
+        "XAI",
+        "GROK",
+        "PERPLEXITY",
+        "FIREWORKS",
+        "OPENROUTER",
+        "AZURE_OPENAI",
+        "ELEVENLABS",
+        "FAL",
+        "STABILITY",
+        "VOYAGE",
+        "AI_GATEWAY",
+        "LLM",
+        "AI"
+      ],
+      "secret_words": [
+        "KEY",
+        "TOKEN",
+        "SECRET"
+      ],
+      "note": "A NEXT_PUBLIC_ variable whose name names an AI provider and a key, token or secret. Next.js inlines NEXT_PUBLIC_ values into the browser bundle wherever client code reads them.",
+      "not_secret_words": [
+        "PUBLISHABLE",
+        "PUBLIC",
+        "ANON",
+        "SITE"
+      ]
+    },
+    "browser_flags": [
+      "dangerouslyAllowBrowser"
+    ]
+  }
+}

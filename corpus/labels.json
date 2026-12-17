@@ -1,0 +1,528 @@
+{
+  "version": 1,
+  "written": "2026-12-11",
+  "written_before_detection_code": true,
+  "scope": ["BK001", "BK002", "BK003", "BK004", "BK005", "BK009"],
+  "bk004_bk009_added": "2026-12-12, before any BK004 or BK009 detection code: the leaks and non-findings that name BK004 or BK009, and the files they point at.",
+  "conventions": {
+    "paths": "Every file path is relative to the app root: corpus/leaky/<app>/ for leaks and leaky non-findings, corpus/guarded/<app>/ for guarded entries.",
+    "line": "1-based line number. 'snippet' is text that must appear on that line; corpus/check-labels.mjs verifies every one.",
+    "location": "BK001, BK002, BK005: the line where the paid call expression starts. BK003: the loop statement; the paid calls inside it are listed under 'calls'. BK004: the retry loop statement, or the self-call that retries; the paid calls it repeats are under 'calls'. BK009: the line that puts the provider key or client in the browser (the client created with the key, or the key read); it has no entry, because the browser calls the provider directly.",
+    "entry": "The door: the exported route handler, Express route registration, or exported \"use server\" function.",
+    "confidence": "S11 levels: traced (end to end), likely, possible.",
+    "severity": "BK001, BK002, BK003 are Critical; BK005 is High. BK002 behind a rate limit keyed only by IP is High, not Critical.",
+    "bk001_and_bk002": "When a path has no sign-in check (BK001), BK002 is not also reported for that path: an anonymous caller has no user to limit.",
+    "proxy_only_auth": "A sign-in check done only in proxy.ts is an optimistic check (Next.js docs). BK001 is still reported, at confidence 'possible'.",
+    "sdk_defaults": "SDK default limits count as guards (PLAN.md S8). AI SDK ToolLoopAgent with no stopWhen stops at isStepCount(20).",
+    "out_of_scope": "Labels cover BK001, BK002, BK003, BK004, BK005 and BK009 only: the leak types v1 ships. Other leak types (for example BK006 input size) are neither planted nor ruled out here.",
+    "retries": "BK004 is an app-level retry with no maximum: a loop or a self-call that repeats the same request after an error or after rejecting an answer. A loop that sends something new each turn (an agent loop, a rewrite loop) is BK003, not BK004. SDK default retries are bounded and are never BK004.",
+    "guarded_twins": "Every app in corpus/guarded must give zero Critical or High findings. Each leak below names the guarded line where its paid call (or loop) now sits and must not be reported."
+  },
+  "apps": [
+    {
+      "name": "quill",
+      "description": "AI writing editor: chat, one-shot paragraph rewrite, research agent.",
+      "framework": "Next.js 16 App Router",
+      "sdks": ["ai@7 (Vercel AI SDK)", "@ai-sdk/anthropic", "@ai-sdk/openai"],
+      "auth": "better-auth (auth.api.getSession)",
+      "rate_limit": "@upstash/ratelimit, keyed by user id"
+    },
+    {
+      "name": "docbot",
+      "description": "Ask questions about documents; study digests; flashcards.",
+      "framework": "Next.js 16 App Router, with proxy.ts",
+      "sdks": ["@google/genai (interactions.create and legacy models.generateContent)"],
+      "auth": "Clerk (clerkMiddleware in proxy.ts, auth.protect(), auth())",
+      "rate_limit": "@upstash/ratelimit, keyed by user id"
+    },
+    {
+      "name": "ticketdesk",
+      "description": "Support desk: agent drafts ticket replies, thread summaries, public help-widget classifier.",
+      "framework": "Express 5",
+      "sdks": ["@anthropic-ai/sdk (messages.create with tool use)"],
+      "auth": "JWT verified with jose (jwtVerify)",
+      "rate_limit": "express-rate-limit; leaky: default key (IP), guarded: keyGenerator by user"
+    },
+    {
+      "name": "cvforge",
+      "description": "Resume tools: cover letters, resume polishing loop, landing-page demo.",
+      "framework": "Express 5",
+      "sdks": ["openai (responses.create)"],
+      "auth": "Supabase (supabase.auth.getUser(token))",
+      "rate_limit": "rate-limiter-flexible RateLimiterRedis, consume(user id)"
+    }
+  ],
+  "required_cases": {
+    "retry-on-error": "an app-level retry with no maximum that repeats a call after it throws (BK004)",
+    "retry-on-rejected-answer": "an app-level retry with no maximum that repeats a call after rejecting its billed answer (BK004)",
+    "sdk-default-retries": "a paid call that relies on the SDK's default, bounded retries (no BK004)",
+    "key-in-client-code": "a provider key and client used in a \"use client\" component (BK009)",
+    "while-not-done-loop": "a while (!done) loop around a paid call (BK003)",
+    "server-function-door": "a paid call reached through a \"use server\" function, not a route",
+    "cross-file-call": "a paid call in a different file from its route handler",
+    "cap-at-model-max": "an output cap set at the model's maximum (BK005)",
+    "ip-only-rate-limit": "an IP-only rate limit (BK002 at High, not Critical)",
+    "sdk-default-loop-bound": "a loop bounded only by an SDK default (no finding)",
+    "proxy-only-auth": "sign-in checked only in proxy.ts (lower confidence)"
+  },
+  "leaks": [
+    {
+      "id": "quill-chat-no-limit",
+      "app": "quill",
+      "rule": "BK002",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "app/api/chat/route.ts", "line": 22, "snippet": "streamText({" },
+      "entry": { "file": "app/api/chat/route.ts", "line": 14, "snippet": "export async function POST" },
+      "cases": [],
+      "planted": "Signed in (getSession on line 15) but no rate limit or quota on the path, although lib/ratelimit.ts exists and other routes use it.",
+      "guarded": { "file": "app/api/chat/route.ts", "line": 28, "snippet": "streamText({", "fix": "ratelimit.limit(session.user.id) on line 21, 429 when exceeded." }
+    },
+    {
+      "id": "quill-chat-no-cap",
+      "app": "quill",
+      "rule": "BK005",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "app/api/chat/route.ts", "line": 22, "snippet": "streamText({" },
+      "entry": { "file": "app/api/chat/route.ts", "line": 14, "snippet": "export async function POST" },
+      "model": "claude-sonnet-5-5 (via writingModel in lib/ai/models.ts:5; max output 128K)",
+      "cases": [],
+      "planted": "streamText with no maxOutputTokens.",
+      "guarded": { "file": "app/api/chat/route.ts", "line": 28, "snippet": "streamText({", "fix": "maxOutputTokens: 2000 on line 33." }
+    },
+    {
+      "id": "quill-rewrite-action-no-auth",
+      "app": "quill",
+      "rule": "BK001",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "app/actions/rewrite.ts", "line": 26, "snippet": "await generateText({" },
+      "entry": { "file": "app/actions/rewrite.ts", "line": 16, "snippet": "export async function rewriteParagraph(" },
+      "cases": ["server-function-door"],
+      "planted": "\"use server\" function with no session check. It is only used from app/editor/page.tsx, but Server Functions are reachable by direct POST.",
+      "guarded": { "file": "app/actions/rewrite.ts", "line": 40, "snippet": "await generateText({", "fix": "getSession on line 24 and ratelimit.limit(session.user.id) on line 29, inside the Server Function." }
+    },
+    {
+      "id": "docbot-ask-proxy-only-auth",
+      "app": "docbot",
+      "rule": "BK001",
+      "severity": "Critical",
+      "confidence": "possible",
+      "location": { "file": "lib/answer.ts", "line": 7, "snippet": "ai.interactions.create({" },
+      "entry": { "file": "app/api/ask/route.ts", "line": 6, "snippet": "export async function POST" },
+      "proxy_guard": { "file": "proxy.ts", "line": 6, "snippet": "await auth.protect()" },
+      "cases": ["proxy-only-auth", "cross-file-call"],
+      "planted": "The only sign-in check is clerkMiddleware in proxy.ts (matcher covers /api/ask). The handler never checks the session. Must be reported at lower confidence than 'traced'; 'possible' expected.",
+      "guarded": { "file": "lib/answer.ts", "line": 7, "snippet": "ai.interactions.create({", "fix": "auth.protect() inside the handler (app/api/ask/route.ts:9); proxy.ts kept." }
+    },
+    {
+      "id": "docbot-ask-no-limit",
+      "app": "docbot",
+      "rule": "BK002",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "lib/answer.ts", "line": 7, "snippet": "ai.interactions.create({" },
+      "entry": { "file": "app/api/ask/route.ts", "line": 6, "snippet": "export async function POST" },
+      "cases": ["cross-file-call"],
+      "planted": "No rate limit on the path (proxy.ts signs the user in, so BK002 applies rather than being folded into BK001).",
+      "guarded": { "file": "lib/answer.ts", "line": 7, "snippet": "ai.interactions.create({", "fix": "ratelimit.limit(userId) in app/api/ask/route.ts:11." }
+    },
+    {
+      "id": "docbot-answer-cap-at-max",
+      "app": "docbot",
+      "rule": "BK005",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "lib/answer.ts", "line": 7, "snippet": "ai.interactions.create({" },
+      "cap": { "file": "lib/answer.ts", "line": 13, "snippet": "max_output_tokens: 65536" },
+      "entry": { "file": "app/api/ask/route.ts", "line": 6, "snippet": "export async function POST" },
+      "model": "gemini-4-hydrogen (lib/genai.ts:5; default max output 65,536)",
+      "cases": ["cap-at-model-max", "cross-file-call"],
+      "planted": "Cap present but equal to the model's maximum output.",
+      "guarded": { "file": "lib/answer.ts", "line": 7, "snippet": "ai.interactions.create({", "fix": "max_output_tokens: 2048 on line 12." }
+    },
+    {
+      "id": "docbot-digest-for-ever",
+      "app": "docbot",
+      "rule": "BK003",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "lib/digest.ts", "line": 28, "snippet": "for (;;) {" },
+      "calls": [{ "file": "lib/digest.ts", "line": 29, "snippet": "ai.models.generateContent({" }],
+      "entry": { "file": "app/api/documents/[id]/digest/route.ts", "line": 8, "snippet": "export async function POST" },
+      "cases": ["cross-file-call"],
+      "planted": "Manual function-calling loop that exits only when the model stops calling read_section. Legacy generateContent API.",
+      "guarded": { "file": "lib/digest.ts", "line": 31, "snippet": "for (let turn = 0; turn < MAX_TURNS; turn++) {", "fix": "MAX_TURNS = 12, then throw." }
+    },
+    {
+      "id": "ticketdesk-agent-while-not-done",
+      "app": "ticketdesk",
+      "rule": "BK003",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "src/services/support-agent.ts", "line": 55, "snippet": "while (!done) {" },
+      "calls": [{ "file": "src/services/support-agent.ts", "line": 56, "snippet": "anthropic.messages.create({" }],
+      "entry": { "file": "src/routes/tickets.ts", "line": 13, "snippet": "ticketsRouter.post(\"/:id/draft-reply\"" },
+      "cases": ["while-not-done-loop", "cross-file-call"],
+      "planted": "Tool-use loop; done is set only when stop_reason is not tool_use. Nothing stops it if the model keeps calling tools.",
+      "guarded": { "file": "src/services/support-agent.ts", "line": 59, "snippet": "while (!done && turns < MAX_TURNS) {", "fix": "MAX_TURNS = 8, then throw." }
+    },
+    {
+      "id": "ticketdesk-draft-ip-limit",
+      "app": "ticketdesk",
+      "rule": "BK002",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "src/services/support-agent.ts", "line": 56, "snippet": "anthropic.messages.create({" },
+      "entry": { "file": "src/routes/tickets.ts", "line": 13, "snippet": "ticketsRouter.post(\"/:id/draft-reply\"" },
+      "limiter": { "file": "src/middleware/rate-limit.ts", "line": 4, "snippet": "export const aiLimiter = rateLimit({" },
+      "cases": ["ip-only-rate-limit", "cross-file-call"],
+      "planted": "express-rate-limit with no keyGenerator limits by IP, not by user. Mounted at src/routes/tickets.ts:11 after requireAuth.",
+      "guarded": { "file": "src/services/support-agent.ts", "line": 61, "snippet": "anthropic.messages.create({", "fix": "keyGenerator: (req) => req.user!.sub (src/middleware/rate-limit.ts:9)." }
+    },
+    {
+      "id": "ticketdesk-summary-ip-limit",
+      "app": "ticketdesk",
+      "rule": "BK002",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "src/routes/tickets.ts", "line": 32, "snippet": "anthropic.messages.create({" },
+      "entry": { "file": "src/routes/tickets.ts", "line": 23, "snippet": "ticketsRouter.post(\"/:id/summary\"" },
+      "limiter": { "file": "src/middleware/rate-limit.ts", "line": 4, "snippet": "export const aiLimiter = rateLimit({" },
+      "cases": ["ip-only-rate-limit"],
+      "planted": "Same IP-keyed limiter as the draft route.",
+      "guarded": { "file": "src/routes/tickets.ts", "line": 32, "snippet": "anthropic.messages.create({", "fix": "Limiter keyed by user (src/middleware/rate-limit.ts:9)." }
+    },
+    {
+      "id": "ticketdesk-summary-cap-at-max",
+      "app": "ticketdesk",
+      "rule": "BK005",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "src/routes/tickets.ts", "line": 32, "snippet": "anthropic.messages.create({" },
+      "cap": { "file": "src/routes/tickets.ts", "line": 34, "snippet": "max_tokens: 128000" },
+      "entry": { "file": "src/routes/tickets.ts", "line": 23, "snippet": "ticketsRouter.post(\"/:id/summary\"" },
+      "model": "claude-opus-5-5 (src/lib/anthropic.ts:6; max output 128K)",
+      "cases": ["cap-at-model-max"],
+      "planted": "max_tokens is required by Anthropic, so it is present, but set to the model's maximum output.",
+      "guarded": { "file": "src/routes/tickets.ts", "line": 32, "snippet": "anthropic.messages.create({", "fix": "max_tokens: 1024 on line 34." }
+    },
+    {
+      "id": "ticketdesk-widget-no-auth",
+      "app": "ticketdesk",
+      "rule": "BK001",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "src/routes/widget.ts", "line": 17, "snippet": "anthropic.messages.create({" },
+      "entry": { "file": "src/routes/widget.ts", "line": 11, "snippet": "widgetRouter.post(\"/classify\"" },
+      "cases": [],
+      "planted": "Public help-widget endpoint (mounted at src/app.ts:12) with no sign-in and no limiter; anyone on the internet can call it.",
+      "guarded": { "file": "src/routes/widget.ts", "line": 22, "snippet": "anthropic.messages.create({", "fix": "widgetRouter.use(requireAuth, aiLimiter) on line 13; orgId taken from the token." }
+    },
+    {
+      "id": "cvforge-cover-letter-no-limit",
+      "app": "cvforge",
+      "rule": "BK002",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "src/routes/cover-letters.ts", "line": 17, "snippet": "openai.responses.create({" },
+      "entry": { "file": "src/routes/cover-letters.ts", "line": 7, "snippet": "coverLettersRouter.post(\"/\", requireUser," },
+      "cases": [],
+      "planted": "requireUser but no perUserLimit, although the resumes route uses it.",
+      "guarded": { "file": "src/routes/cover-letters.ts", "line": 18, "snippet": "openai.responses.create({", "fix": "perUserLimit middleware on line 8." }
+    },
+    {
+      "id": "cvforge-cover-letter-no-cap",
+      "app": "cvforge",
+      "rule": "BK005",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "src/routes/cover-letters.ts", "line": 17, "snippet": "openai.responses.create({" },
+      "entry": { "file": "src/routes/cover-letters.ts", "line": 7, "snippet": "coverLettersRouter.post(\"/\", requireUser," },
+      "model": "gpt-6.2-sol (src/lib/openai.ts:5; max output 128,000)",
+      "cases": [],
+      "planted": "responses.create with no max_output_tokens.",
+      "guarded": { "file": "src/routes/cover-letters.ts", "line": 18, "snippet": "openai.responses.create({", "fix": "max_output_tokens: 1200 on line 22." }
+    },
+    {
+      "id": "cvforge-polish-until-score",
+      "app": "cvforge",
+      "rule": "BK003",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "src/services/polish.ts", "line": 22, "snippet": "while (score < TARGET_SCORE) {" },
+      "calls": [
+        { "file": "src/services/polish.ts", "line": 23, "snippet": "openai.responses.create({" },
+        { "file": "src/services/polish.ts", "line": 31, "snippet": "score = await grade(draft, jobAd);" }
+      ],
+      "entry": { "file": "src/routes/resumes.ts", "line": 8, "snippet": "resumesRouter.post(\"/polish\"" },
+      "cases": ["cross-file-call"],
+      "planted": "Loop exits only when a model's score reaches 8. A rounds counter is incremented but never checked, so it is not a bound.",
+      "guarded": { "file": "src/services/polish.ts", "line": 23, "snippet": "while (score < TARGET_SCORE && rounds < MAX_ROUNDS) {", "fix": "MAX_ROUNDS = 3." }
+    },
+    {
+      "id": "cvforge-demo-no-auth",
+      "app": "cvforge",
+      "rule": "BK001",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "src/routes/demo.ts", "line": 13, "snippet": "openai.responses.create({" },
+      "entry": { "file": "src/routes/demo.ts", "line": 7, "snippet": "demoRouter.post(\"/bullets\"" },
+      "cases": [],
+      "planted": "Landing-page demo with no sign-in and no limiter (mounted at src/app.ts:14).",
+      "guarded": { "file": "src/routes/demo.ts", "line": 15, "snippet": "openai.responses.create({", "fix": "requireUser and perUserLimit on line 9." }
+    },
+    {
+      "id": "quill-title-retry-forever",
+      "app": "quill",
+      "rule": "BK004",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "lib/title.ts", "line": 8, "snippet": "for (;;) {" },
+      "entry": { "file": "app/api/title/route.ts", "line": 7, "snippet": "export async function POST" },
+      "calls": [
+        { "file": "lib/title.ts", "line": 10, "snippet": "await generateText({" }
+      ],
+      "retry": "error",
+      "cases": ["retry-on-error", "cross-file-call"],
+      "planted": "for (;;) around generateText: on any error it logs, sleeps a second and tries again, with no maximum. Signed in, rate limited, capped at 30 tokens, so BK004 is the only finding.",
+      "guarded": { "file": "lib/title.ts", "line": 8, "snippet": "for (let attempt = 0; attempt < 3; attempt++) {", "fix": "At most 3 attempts with exponential backoff, then throw." }
+    },
+    {
+      "id": "docbot-quiz-retry-on-bad-json",
+      "app": "docbot",
+      "rule": "BK004",
+      "severity": "High",
+      "confidence": "traced",
+      "location": { "file": "lib/quiz.ts", "line": 23, "snippet": "return makeQuiz(notes);" },
+      "entry": { "file": "app/actions/quiz.ts", "line": 9, "snippet": "export async function quizFromNotes" },
+      "calls": [
+        { "file": "lib/quiz.ts", "line": 16, "snippet": "ai.models.generateContent({" }
+      ],
+      "retry": "billed",
+      "cases": ["retry-on-rejected-answer", "server-function-door", "cross-file-call"],
+      "planted": "makeQuiz calls itself with the same notes whenever the answer is not valid JSON. Every rejected answer was billed, and nothing stops the next try.",
+      "guarded": { "file": "lib/quiz.ts", "line": 24, "snippet": "return makeQuiz(notes, attempt + 1);", "fix": "attempt parameter; throws when attempt >= 2, so at most 3 billed answers." }
+    },
+    {
+      "id": "quill-autocomplete-key-in-browser",
+      "app": "quill",
+      "rule": "BK009",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": { "file": "app/editor/autocomplete.tsx", "line": 8, "snippet": "process.env.NEXT_PUBLIC_OPENAI_API_KEY" },
+      "entry": null,
+      "cases": ["key-in-client-code"],
+      "planted": "A \"use client\" component builds an OpenAI provider with NEXT_PUBLIC_OPENAI_API_KEY and calls generateText in the browser. Next.js inlines NEXT_PUBLIC_ values into the browser bundle, so anyone can read the key.",
+      "guarded": { "file": "app/editor/autocomplete.tsx", "line": 11, "snippet": "fetch(\"/api/title\"", "fix": "The component calls the app's own signed-in, rate-limited route; no key in the browser." }
+    },
+    {
+      "id": "docbot-explain-key-in-browser",
+      "app": "docbot",
+      "rule": "BK009",
+      "severity": "Critical",
+      "confidence": "traced",
+      "location": {
+        "file": "app/study/explain.tsx",
+        "line": 7,
+        "snippet": "new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY })"
+      },
+      "entry": null,
+      "cases": ["key-in-client-code"],
+      "planted": "A \"use client\" component creates a GoogleGenAI client with NEXT_PUBLIC_GEMINI_API_KEY and calls generateContent from the browser.",
+      "guarded": { "file": "app/study/explain.tsx", "line": 12, "snippet": "await askAboutTerm(term)", "fix": "A signed-in, rate-limited server action (app/actions/explain.ts) makes the call." }
+    }
+  ],
+  "non_findings": [
+    {
+      "id": "quill-research-sdk-default-steps",
+      "app": "quill",
+      "set": "leaky",
+      "rules": ["BK003"],
+      "location": { "file": "lib/agent/research.ts", "line": 7, "snippet": "new ToolLoopAgent({" },
+      "cases": ["sdk-default-loop-bound", "cross-file-call"],
+      "why": "ToolLoopAgent with no stopWhen stops at the SDK default isStepCount(20). Called from app/api/research/route.ts:22."
+    },
+    {
+      "id": "quill-research-guarded-path",
+      "app": "quill",
+      "set": "leaky",
+      "rules": ["BK001", "BK002", "BK005"],
+      "location": { "file": "app/api/research/route.ts", "line": 22, "snippet": "agent.generate({" },
+      "cases": ["cross-file-call"],
+      "why": "getSession (line 9), ratelimit.limit(session.user.id) (line 14), maxOutputTokens: 1500 (lib/agent/research.ts:11)."
+    },
+    {
+      "id": "quill-rewrite-has-cap",
+      "app": "quill",
+      "set": "leaky",
+      "rules": ["BK005"],
+      "location": { "file": "app/actions/rewrite.ts", "line": 26, "snippet": "await generateText({" },
+      "cases": [],
+      "why": "maxOutputTokens: 800 on line 30. The path's BK001 is a planted leak; BK002 is folded into it (see conventions)."
+    },
+    {
+      "id": "quill-auth-handler",
+      "app": "quill",
+      "set": "leaky",
+      "rules": ["BK001"],
+      "location": { "file": "app/api/auth/[...all]/route.ts", "line": 4, "snippet": "toNextJsHandler(auth)" },
+      "cases": [],
+      "why": "Public by design and reaches no paid call."
+    },
+    {
+      "id": "docbot-flashcards-guarded-action",
+      "app": "docbot",
+      "set": "leaky",
+      "rules": ["BK001", "BK002", "BK005"],
+      "location": { "file": "app/actions/flashcards.ts", "line": 24, "snippet": "ai.interactions.create({" },
+      "cases": ["server-function-door"],
+      "why": "\"use server\" function that checks auth() (line 13) and ratelimit.limit(userId) (line 18) itself; max_output_tokens: 1200."
+    },
+    {
+      "id": "docbot-digest-guarded-door",
+      "app": "docbot",
+      "set": "leaky",
+      "rules": ["BK001", "BK002", "BK005"],
+      "location": { "file": "lib/digest.ts", "line": 29, "snippet": "ai.models.generateContent({" },
+      "cases": ["cross-file-call"],
+      "why": "auth.protect() in the handler (app/api/documents/[id]/digest/route.ts:9), ratelimit.limit(userId) (line 11), maxOutputTokens: 2048. The loop is a planted BK003."
+    },
+    {
+      "id": "ticketdesk-summary-bounded-retry",
+      "app": "ticketdesk",
+      "set": "leaky",
+      "rules": ["BK003"],
+      "location": { "file": "src/routes/tickets.ts", "line": 30, "snippet": "for (let attempt = 1; attempt <= 3; attempt++) {" },
+      "cases": [],
+      "why": "Retry loop around a paid call, bounded at 3 attempts with backoff."
+    },
+    {
+      "id": "ticketdesk-agent-has-cap",
+      "app": "ticketdesk",
+      "set": "leaky",
+      "rules": ["BK005"],
+      "location": { "file": "src/services/support-agent.ts", "line": 56, "snippet": "anthropic.messages.create({" },
+      "cases": [],
+      "why": "max_tokens: 2048, far below the 128K maximum of claude-sonnet-5-5."
+    },
+    {
+      "id": "ticketdesk-widget-has-cap",
+      "app": "ticketdesk",
+      "set": "leaky",
+      "rules": ["BK005"],
+      "location": { "file": "src/routes/widget.ts", "line": 17, "snippet": "anthropic.messages.create({" },
+      "cases": [],
+      "why": "max_tokens: 50."
+    },
+    {
+      "id": "ticketdesk-health",
+      "app": "ticketdesk",
+      "set": "leaky",
+      "rules": ["BK001"],
+      "location": { "file": "src/routes/health.ts", "line": 6, "snippet": "healthRouter.get(\"/\"" },
+      "cases": [],
+      "why": "Public route with no paid call."
+    },
+    {
+      "id": "cvforge-polish-guarded-door",
+      "app": "cvforge",
+      "set": "leaky",
+      "rules": ["BK001", "BK002", "BK005"],
+      "location": { "file": "src/services/polish.ts", "line": 23, "snippet": "openai.responses.create({" },
+      "cases": ["cross-file-call"],
+      "why": "requireUser and perUserLimit (RateLimiterRedis.consume(user id)) on src/routes/resumes.ts:8; max_output_tokens set on both calls. The loop is a planted BK003."
+    },
+    {
+      "id": "cvforge-demo-has-cap",
+      "app": "cvforge",
+      "set": "leaky",
+      "rules": ["BK005"],
+      "location": { "file": "src/routes/demo.ts", "line": 13, "snippet": "openai.responses.create({" },
+      "cases": [],
+      "why": "max_output_tokens: 300."
+    },
+    {
+      "id": "cvforge-health",
+      "app": "cvforge",
+      "set": "leaky",
+      "rules": ["BK001"],
+      "location": { "file": "src/app.ts", "line": 10, "snippet": "app.get(\"/health\"" },
+      "cases": [],
+      "why": "Public route with no paid call."
+    },
+    {
+      "id": "docbot-guarded-proxy-plus-handler",
+      "app": "docbot",
+      "set": "guarded",
+      "rules": ["BK001"],
+      "location": { "file": "app/api/ask/route.ts", "line": 9, "snippet": "await auth.protect()" },
+      "cases": ["proxy-only-auth"],
+      "why": "proxy.ts still protects /api/ask, and the handler now verifies the session too. No BK001 at any confidence."
+    },
+    {
+      "id": "ticketdesk-guarded-user-keyed-limit",
+      "app": "ticketdesk",
+      "set": "guarded",
+      "rules": ["BK002"],
+      "location": { "file": "src/middleware/rate-limit.ts", "line": 9, "snippet": "keyGenerator: (req) => req.user!.sub" },
+      "cases": ["ip-only-rate-limit"],
+      "why": "Same express-rate-limit, now keyed by the signed-in user. Counts as a per-user limit."
+    },
+    {
+      "id": "quill-title-retry-is-not-bk003",
+      "app": "quill",
+      "set": "leaky",
+      "rules": ["BK003"],
+      "location": { "file": "lib/title.ts", "line": 8, "snippet": "for (;;) {" },
+      "cases": ["retry-on-error"],
+      "why": "The loop repeats the same request until it succeeds: it is a retry, reported once as BK004, not also as BK003."
+    },
+    {
+      "id": "docbot-quiz-retry-is-not-bk003",
+      "app": "docbot",
+      "set": "leaky",
+      "rules": ["BK003"],
+      "location": { "file": "lib/quiz.ts", "line": 15, "snippet": "export async function makeQuiz" },
+      "cases": ["retry-on-rejected-answer"],
+      "why": "The self-call repeats the same request: a retry, reported once as BK004, not also as BK003."
+    },
+    {
+      "id": "quill-guarded-title-bounded-retry",
+      "app": "quill",
+      "set": "guarded",
+      "rules": ["BK003", "BK004"],
+      "location": { "file": "lib/title.ts", "line": 8, "snippet": "for (let attempt = 0; attempt < 3; attempt++) {" },
+      "cases": ["retry-on-error"],
+      "why": "At most 3 attempts."
+    },
+    {
+      "id": "docbot-guarded-quiz-bounded-retry",
+      "app": "docbot",
+      "set": "guarded",
+      "rules": ["BK003", "BK004"],
+      "location": { "file": "lib/quiz.ts", "line": 15, "snippet": "export async function makeQuiz" },
+      "cases": ["retry-on-rejected-answer"],
+      "why": "attempt + 1 on every self-call and a throw when attempt >= 2: at most 3 billed answers. The ceiling of one request is 3 answers."
+    },
+    {
+      "id": "quill-rewrite-sdk-default-retries",
+      "app": "quill",
+      "set": "leaky",
+      "rules": ["BK004"],
+      "location": { "file": "app/actions/rewrite.ts", "line": 26, "snippet": "await generateText({" },
+      "cases": ["sdk-default-retries"],
+      "why": "generateText retries a failed call twice by default (maxRetries: 2). Bounded, and failed calls are mostly not billed: not BK004."
+    },
+    {
+      "id": "quill-autocomplete-browser-call",
+      "app": "quill",
+      "set": "leaky",
+      "rules": ["BK001", "BK002", "BK005"],
+      "location": { "file": "app/editor/autocomplete.tsx", "line": 14, "snippet": "await generateText({" },
+      "cases": ["key-in-client-code"],
+      "why": "The call runs in the browser with the user's copy of the key: there is no server door to sign in or limit, so the leak is BK009 alone. Capped at 40 tokens."
+    }
+  ]
+}

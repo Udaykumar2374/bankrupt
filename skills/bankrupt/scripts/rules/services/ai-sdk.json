@@ -1,0 +1,51 @@
+{
+  "service": "ai-sdk",
+  "name": "Vercel AI SDK",
+  "kind": "ai",
+  "provider": null,
+  "package": "ai",
+  "sources": [
+    "https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-text",
+    "https://ai-sdk.dev/docs/agents/loop-control",
+    "https://ai-sdk.dev/docs/agents/workflow-agent",
+    "https://ai-sdk.dev/docs/migration-guides/migration-guide-7-0",
+    "https://ai-sdk.dev/docs/migration-guides/migration-guide-5-0 (maxTokens renamed maxOutputTokens; v3 and v4 apps still use maxTokens)"
+  ],
+  "sdk_defaults": { "max_retries": 2, "retries_setting": ["maxRetries"], "source": "generateText reference: maxRetries defaults to 2" },
+  "clients": {
+    "toolLoopAgent": ["ai#ToolLoopAgent new"],
+    "workflowAgent": ["@ai-sdk/workflow#WorkflowAgent new"]
+  },
+  "calls": [
+    { "id": "generateText", "callee": ["ai#generateText"], "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"], "loop": { "stop_option": "stopWhen", "default_max_steps": 1 } },
+    { "id": "streamText", "callee": ["ai#streamText"], "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"], "loop": { "stop_option": "stopWhen", "default_max_steps": 1 } },
+    { "id": "generateObject", "callee": ["ai#generateObject"], "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"] },
+    { "id": "streamObject", "callee": ["ai#streamObject"], "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"] },
+    { "id": "embed", "callee": ["ai#embed"], "model": "model", "output_cap": null },
+    { "id": "embedMany", "callee": ["ai#embedMany"], "model": "model", "output_cap": null },
+    {
+      "id": "ToolLoopAgent.generate", "callee": ["$toolLoopAgent .generate"], "settings_from": ["call", "constructor"],
+      "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"], "loop": { "stop_option": "stopWhen", "default_max_steps": 20 }
+    },
+    {
+      "id": "ToolLoopAgent.stream", "callee": ["$toolLoopAgent .stream"], "settings_from": ["call", "constructor"],
+      "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"], "loop": { "stop_option": "stopWhen", "default_max_steps": 20 }
+    },
+    {
+      "id": "WorkflowAgent.generate", "callee": ["$workflowAgent .generate"], "settings_from": ["call", "constructor"],
+      "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"], "loop": { "stop_option": "stopWhen", "default_max_steps": 20 }
+    },
+    {
+      "id": "WorkflowAgent.stream", "callee": ["$workflowAgent .stream"], "settings_from": ["call", "constructor"],
+      "model": "model", "output_cap": ["maxOutputTokens", "maxTokens"], "loop": { "stop_option": "stopWhen", "default_max_steps": null }
+    }
+  ],
+  "step_limits": ["ai#isStepCount|stepCountIs"],
+  "legacy_step_options": ["maxSteps"],
+  "model_factories": [
+    { "provider": "openai", "base_url": ["baseURL"], "api_key": ["apiKey"], "api_key_env": ["OPENAI_API_KEY"], "callee": ["@ai-sdk/openai#openai", "@ai-sdk/openai#openai .responses|chat|completion", "@ai-sdk/openai#createOpenAI call", "@ai-sdk/openai#createOpenAI call .responses|chat|completion"] },
+    { "provider": "anthropic", "base_url": ["baseURL"], "api_key": ["apiKey", "authToken"], "api_key_env": ["ANTHROPIC_API_KEY"], "callee": ["@ai-sdk/anthropic#anthropic", "@ai-sdk/anthropic#anthropic .messages", "@ai-sdk/anthropic#createAnthropic call", "@ai-sdk/anthropic#createAnthropic call .messages"] },
+    { "provider": "google", "base_url": ["baseURL"], "api_key": ["apiKey"], "api_key_env": ["GOOGLE_GENERATIVE_AI_API_KEY"], "callee": ["@ai-sdk/google#google", "@ai-sdk/google#createGoogleGenerativeAI call"] }
+  ],
+  "gateway_model_strings": true
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "loop",
+  "time_sources": ["global#Date .now", "global#performance .now"],
+  "note": "A loop is bounded when its condition, or an exit inside it, compares a counter that only moves one way (or a clock) with a value the loop does not change. for...of and for...in loops are bounded by their collection (fan-out is BK008)."
+}

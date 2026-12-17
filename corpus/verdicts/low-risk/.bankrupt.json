@@ -1,0 +1,5 @@
+{
+  "not_guards": [
+    { "ref": "lib/llm.ts:4", "reason": "the base URL does not limit who can call the route", "decided_by": "user" }
+  ]
+}

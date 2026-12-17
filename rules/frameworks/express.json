@@ -1,0 +1,12 @@
+{
+  "framework": "express",
+  "name": "Express",
+  "sources": ["https://expressjs.com/en/5x/api.html"],
+  "apps": ["express#default call"],
+  "routers": ["express#Router call", "express#default .Router call"],
+  "route_methods": ["get", "post", "put", "patch", "delete", "all", "options", "head"],
+  "use_method": "use",
+  "route_method": "route",
+  "next_param": 2,
+  "experimental": "Express support is experimental in v1: only routes on app or router, mounted routers, and apps or routers passed to named functions are traced. Routes registered through dependency-injection containers or .bind(this) class methods are not traced, and handler wrappers are not followed."
+}

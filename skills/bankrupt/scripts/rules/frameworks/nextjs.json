@@ -1,0 +1,36 @@
+{
+  "framework": "nextjs",
+  "name": "Next.js",
+  "sources": [
+    "https://nextjs.org/docs/app/api-reference/file-conventions/route",
+    "https://nextjs.org/docs/app/getting-started/mutating-data",
+    "https://nextjs.org/docs/app/api-reference/file-conventions/proxy",
+    "https://nextjs.org/docs/app/guides/authentication",
+    "https://next-safe-action.dev/docs/define-actions/middleware"
+  ],
+  "detect": {
+    "dependencies": ["next"],
+    "files": ["next.config.js", "next.config.mjs", "next.config.cjs", "next.config.ts", "next.config.mts"],
+    "imports": ["next/server", "next/headers", "next/navigation", "next/cache"]
+  },
+  "app_dirs": ["app", "src/app"],
+  "route_file": "route",
+  "route_methods": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  "page_files": ["page", "layout"],
+  "pages_api_dirs": ["pages/api", "src/pages/api"],
+  "server_directive": "use server",
+  "client_directive": "use client",
+  "proxy_files": ["proxy", "middleware", "src/proxy", "src/middleware"],
+  "proxy_exports": ["default", "proxy", "middleware"],
+  "exits": ["next/navigation#redirect|permanentRedirect|notFound|unauthorized|forbidden"],
+  "action_clients": [
+    {
+      "library": "next-safe-action",
+      "client": ["next-safe-action#createSafeActionClient call"],
+      "middleware_method": "use",
+      "action_methods": ["action", "stateAction"],
+      "next": "next",
+      "note": "client.use(async ({ next, ctx }) => { ...; return next({ ctx }) }) runs before every action built on the client; a check before next() guards them all."
+    }
+  ]
+}
