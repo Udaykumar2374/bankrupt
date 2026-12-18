@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: README, `docs/accuracy.md` and `ACCEPTANCE.md` said confirmed findings were "checked by hand". They were checked one by one by an independent review, a fresh agent session that saw only each finding's rule, file, line and route, and the labels were written by labelling agents. The wording now says so. No figure changed.
+
 ## 0.1.1
 
 A new report layout. Findings and figures are unchanged: the same findings, tiers, severities and costs, and the `--json` output on every corpus app is byte-identical to 0.1.0's apart from the version number.
